@@ -1,0 +1,6 @@
+{
+  "name": "@restoration-production-suite/monitoring-services",
+  "version": "0.25.0",
+  "private": true,
+  "description": "Monitoring-service boundary for watchdogs, telemetry collectors, validation, and observability."
+}

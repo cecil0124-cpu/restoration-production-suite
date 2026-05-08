@@ -1,0 +1,40 @@
+{
+  "name": "restoration-logic-live-assistant",
+  "version": "0.25.0",
+  "description": "Production-platform mode for Restoration Production Suite: local-first church production monitoring, guarded operations, reliability tooling, and maintainable integrations.",
+  "main": "src/server.js",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "integrations/*",
+    "services/*"
+  ],
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "start:dev": "bash scripts/start-development.sh",
+    "start:prod": "bash scripts/start-production.sh",
+    "lint": "node scripts/lint.js",
+    "format:check": "node scripts/lint.js --format-check",
+    "typecheck": "node --check src/server.js && node --check public/app.js",
+    "validate:env": "node scripts/validate-env.js",
+    "test": "npm run lint && npm run validate:env",
+    "test:smoke": "node scripts/test-smoke.js",
+    "backup": "node scripts/backup.js",
+    "release:check": "node scripts/release-check.js",
+    "deploy:church-local": "node scripts/deploy-church-local.js",
+    "deploy:backup": "node scripts/deploy-backup.js",
+    "deploy:cloud": "node scripts/deploy-cloud-dashboard.js"
+  },
+  "keywords": [
+    "logic-pro",
+    "coreaudio",
+    "monitoring",
+    "dashboard"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

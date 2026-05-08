@@ -1,0 +1,7 @@
+{
+  "name": "@restoration-production-suite/backend",
+  "version": "0.25.0",
+  "private": true,
+  "description": "Backend workspace boundary for the current Node helper service.",
+  "main": "../../src/server.js"
+}

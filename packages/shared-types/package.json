@@ -1,0 +1,7 @@
+{
+  "name": "@restoration-production-suite/shared-types",
+  "version": "0.25.0",
+  "private": true,
+  "description": "Shared contracts for REST responses, event envelopes, statuses, and integration payloads.",
+  "main": "contracts.json"
+}

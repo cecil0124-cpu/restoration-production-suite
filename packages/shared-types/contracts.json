@@ -1,0 +1,48 @@
+{
+  "apiResponse": {
+    "success": "boolean",
+    "data": "object | array | null",
+    "error": {
+      "code": "string",
+      "message": "string",
+      "details": "object | null"
+    },
+    "meta": {
+      "requestId": "string",
+      "timestamp": "ISO-8601 string",
+      "profile": "Development | Church Local | Cloud Dashboard | Church Production | Rehearsal | Demo | Safe Monitoring Only"
+    }
+  },
+  "websocketEvent": {
+    "type": "domain.eventName",
+    "version": "number",
+    "timestamp": "ISO-8601 string",
+    "source": "backend | frontend | integration | monitoring-service",
+    "severity": "INFO | WARNING | CRITICAL",
+    "payload": "object"
+  },
+  "logRecord": {
+    "timestamp": "ISO-8601 string",
+    "level": "debug | info | warn | error | audit",
+    "service": "string",
+    "event": "string",
+    "requestId": "string | null",
+    "operator": "string | null",
+    "device": "string | null",
+    "message": "string",
+    "details": "object"
+  },
+  "statusValues": [
+    "normal",
+    "warning",
+    "critical",
+    "unknown",
+    "unavailable"
+  ],
+  "safetyPrinciples": [
+    "Operator confirmation is required for guarded commands.",
+    "Auto-Safe remains off by default.",
+    "No automatic EQ, compression, plugin, send, routing, mute, stream stop, scene switch, or save actions.",
+    "All critical actions must be logged."
+  ]
+}

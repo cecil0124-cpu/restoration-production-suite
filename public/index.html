@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Restoration Logic Live Assistant</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Adaptive Intelligence</p>
+          <h1>Restoration Production Suite</h1>
+        </div>
+        <div id="serviceState" class="service-state">Connecting</div>
+      </header>
+
+      <section id="alerts" class="alerts" aria-live="polite"></section>
+
+      <section class="safety-banner" aria-live="polite">
+        Auto-Safe is OFF by default. Tiny clipping protection only when enabled by an operator.
+      </section>
+
+      <section class="ops-status-bar" aria-label="Live operational status">
+        <div><span>Clock</span><strong id="opsClock">--:--</strong></div>
+        <div><span>Service Timer</span><strong id="serviceTimer">00:00:00</strong></div>
+        <div><span>Logic</span><strong id="opsLogic">Unknown</strong></div>
+        <div><span>Stream</span><strong id="opsStream">Unknown</strong></div>
+        <div><span>Alerts</span><strong id="opsAlerts">0</strong></div>
+        <button type="button" id="liveModeToggle" class="live-mode-toggle">Live Mode</button>
+      </section>
+
+      <nav class="workspace-nav" aria-label="Production workspaces">
+        <div>
+          <p class="eyebrow">Workspace</p>
+          <h2 id="workspaceTitle">Command Center</h2>
+        </div>
+        <div id="workspaceNav" class="workspace-tabs"></div>
+        <select id="mobileWorkspaceSelect" class="workspace-select" aria-label="Select workspace"></select>
+      </nav>
+
+      <section class="command-center-section" data-workspace="command-center">
+        <div class="section-heading">
+          <p class="eyebrow">Sunday Live</p>
+          <h2>Command Center</h2>
+        </div>
+        <div class="command-center-grid">
+          <article class="panel command-card">
+            <p class="panel-label">Live Summary</p>
+            <div id="liveOpsSummary" class="profile-list"></div>
+          </article>
+          <article class="panel command-card">
+            <p class="panel-label">Critical Alerts</p>
+            <div id="liveAlertGroups" class="compact-alert-groups"></div>
+            <div id="liveCriticalAlerts" class="history-list"></div>
+          </article>
+          <article class="panel command-card">
+            <p class="panel-label">Audio / Stream</p>
+            <div id="liveAudioStream" class="profile-list"></div>
+          </article>
+          <article class="panel command-card">
+            <p class="panel-label">Operators / Stage</p>
+            <div id="liveOperatorsStage" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="adaptive-live-grid">
+          <article class="panel command-card attention-panel">
+            <p class="panel-label">What Needs Attention Right Now</p>
+            <div id="attentionNow" class="adaptive-attention-list"></div>
+          </article>
+          <article class="panel command-card critical-path-panel">
+            <p class="panel-label">Critical Path Monitoring</p>
+            <div id="criticalPathMonitoring" class="critical-path-list"></div>
+          </article>
+          <article class="panel command-card adaptive-context-panel">
+            <p class="panel-label">Adaptive Context</p>
+            <div id="adaptiveContext" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="topology-section" data-workspace="topology">
+        <div class="section-heading">
+          <p class="eyebrow">Topology View</p>
+          <h2>Production Flow</h2>
+        </div>
+        <div id="topologyMap" class="topology-map" aria-label="Production signal flow topology"></div>
+        <div class="topology-layout">
+          <article class="panel topology-panel">
+            <p class="panel-label">Route Health</p>
+            <div id="topologyRoutes" class="history-list"></div>
+          </article>
+          <article class="panel topology-panel">
+            <p class="panel-label">Diagnostics</p>
+            <div id="topologyDiagnostics" class="history-list"></div>
+          </article>
+        </div>
+        <div class="topology-layout">
+          <article class="panel topology-panel">
+            <p class="panel-label">Future Systems</p>
+            <div id="topologyFuture" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="analytics-section">
+        <div class="section-heading">
+          <p class="eyebrow">Production Analytics</p>
+          <h2>Operational Intelligence</h2>
+        </div>
+        <div class="analytics-layout">
+          <article class="panel analytics-panel">
+            <p class="panel-label">Historical Metrics</p>
+            <div id="historicalMetrics" class="profile-list"></div>
+            <button type="button" id="exportAnalyticsReport" class="secondary-action">Export analytics report</button>
+          </article>
+          <article class="panel analytics-panel">
+            <p class="panel-label">Reliability Over Time</p>
+            <div id="analyticsReliability" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="analytics-layout">
+          <article class="panel analytics-panel">
+            <p class="panel-label">AI Operational Insights</p>
+            <div id="aiOperationalInsights" class="history-list"></div>
+          </article>
+          <article class="panel analytics-panel">
+            <p class="panel-label">Predictive Warnings</p>
+            <div id="predictiveWarnings" class="history-list"></div>
+          </article>
+        </div>
+        <div class="analytics-layout">
+          <article class="panel analytics-panel">
+            <p class="panel-label">Maintenance / Lifecycle</p>
+            <div id="maintenanceRecommendations" class="history-list"></div>
+            <div id="equipmentLifecycle" class="profile-list"></div>
+          </article>
+          <article class="panel analytics-panel">
+            <p class="panel-label">Admin Insights / Heatmaps</p>
+            <div id="adminInsights" class="history-list"></div>
+            <div id="issueHeatmaps" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="copilot-section">
+        <div class="section-heading">
+          <p class="eyebrow">Restoration Production Copilot</p>
+          <h2>Conversational Operations Assistant</h2>
+        </div>
+        <div class="copilot-layout">
+          <article class="panel copilot-panel">
+            <p class="panel-label">Ask Copilot</p>
+            <select id="copilotRole"></select>
+            <textarea id="copilotQuery" rows="3" placeholder="Ask: What should I check next? Explain this alert. Generate Sunday report."></textarea>
+            <button type="button" id="askCopilot" class="secondary-action">Ask Copilot</button>
+            <div id="copilotPrompts" class="quick-actions"></div>
+          </article>
+          <article class="panel copilot-panel">
+            <p class="panel-label">Copilot Response</p>
+            <div id="copilotAnswer" class="history-list"></div>
+            <div id="copilotRecommendations" class="history-list"></div>
+          </article>
+        </div>
+        <div class="copilot-layout">
+          <article class="panel copilot-panel">
+            <p class="panel-label">Operational Context</p>
+            <div id="copilotContext" class="profile-list"></div>
+          </article>
+          <article class="panel copilot-panel">
+            <p class="panel-label">Reports</p>
+            <div id="copilotReports" class="quick-actions"></div>
+          </article>
+        </div>
+        <div class="copilot-layout">
+          <article class="panel copilot-panel">
+            <p class="panel-label">Operational Memory</p>
+            <input id="copilotMemorySearch" type="search" placeholder="Search memory, issues, notes">
+            <div id="copilotMemory" class="history-list"></div>
+          </article>
+          <article class="panel copilot-panel">
+            <p class="panel-label">History / Voice Placeholder</p>
+            <div id="copilotHistory" class="history-list"></div>
+            <div id="copilotVoice" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="training-section">
+        <div class="section-heading">
+          <p class="eyebrow">Training Center</p>
+          <h2>Volunteer Learning & SOPs</h2>
+        </div>
+        <div class="training-layout">
+          <article class="panel training-panel">
+            <p class="panel-label">Role-Based Guides</p>
+            <select id="trainingRole"></select>
+            <div id="roleGuide" class="history-list"></div>
+          </article>
+          <article class="panel training-panel">
+            <p class="panel-label">Quick-Start Checklists</p>
+            <select id="quickStartGuide"></select>
+            <div id="quickStartChecklist" class="history-list"></div>
+          </article>
+        </div>
+        <div class="training-layout">
+          <article class="panel training-panel">
+            <p class="panel-label">Troubleshooting</p>
+            <select id="troubleshootingGuide"></select>
+            <div id="troubleshootingSteps" class="history-list"></div>
+          </article>
+          <article class="panel training-panel">
+            <p class="panel-label">Interactive Training Mode</p>
+            <div id="trainingEvents" class="quick-actions"></div>
+            <div id="trainingEventHistory" class="history-list"></div>
+          </article>
+        </div>
+        <div class="training-layout">
+          <article class="panel training-panel">
+            <p class="panel-label">Volunteer Checkoffs</p>
+            <input id="volunteerName" type="text" placeholder="Volunteer name">
+            <div id="trainingQuizList" class="history-list"></div>
+            <textarea id="trainingNotes" rows="3" placeholder="Training notes"></textarea>
+            <button type="button" id="saveTrainingCheckoff" class="secondary-action">Save checkoff</button>
+          </article>
+          <article class="panel training-panel">
+            <p class="panel-label">Certification / History</p>
+            <select id="certificationStatus"></select>
+            <div id="trainingHistory" class="history-list"></div>
+          </article>
+        </div>
+        <div class="training-layout">
+          <article class="panel training-panel">
+            <p class="panel-label">Printable SOP Exports</p>
+            <div id="trainingExports" class="quick-actions"></div>
+          </article>
+          <article class="panel training-panel">
+            <p class="panel-label">Videos / Onboarding</p>
+            <div id="trainingVideos" class="profile-list"></div>
+            <div id="onboardingWorkflow" class="history-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="validation-section">
+        <div class="section-heading">
+          <p class="eyebrow">Production Validation Mode</p>
+          <h2>Testing & Reliability Framework</h2>
+        </div>
+        <div class="validation-layout">
+          <article class="panel validation-panel">
+            <p class="panel-label">One-Click Validation</p>
+            <h2 id="validationOverall">Not run</h2>
+            <p id="validationDetail" class="muted">Run validation before Sunday service or rehearsal.</p>
+            <div class="mode-actions">
+              <button type="button" id="toggleValidationMode" class="secondary-action">Validation Mode</button>
+              <button type="button" id="runValidation" class="secondary-action">Run All Tests</button>
+              <button type="button" id="exportSundayReadiness" class="secondary-action">Sunday Readiness Report</button>
+            </div>
+          </article>
+          <article class="panel validation-panel">
+            <p class="panel-label">Reliability Scoring</p>
+            <div id="reliabilityScores" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="validation-layout">
+          <article class="panel validation-panel">
+            <p class="panel-label">Failures / Recommendations</p>
+            <div id="validationFailures" class="history-list"></div>
+          </article>
+          <article class="panel validation-panel">
+            <p class="panel-label">Recent Test Results</p>
+            <div id="validationResults" class="history-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="governance-section">
+        <div class="section-heading">
+          <p class="eyebrow">Operational Governance</p>
+          <h2>Production Standards & Change Control</h2>
+        </div>
+        <div class="governance-layout">
+          <article class="panel governance-panel">
+            <p class="panel-label">Role Governance</p>
+            <div id="governanceRoles" class="profile-list"></div>
+          </article>
+          <article class="panel governance-panel">
+            <p class="panel-label">Permissions Matrix</p>
+            <div id="permissionsMatrix" class="history-list"></div>
+          </article>
+        </div>
+        <div class="governance-layout">
+          <article class="panel governance-panel">
+            <p class="panel-label">Change Management</p>
+            <input id="changeTitle" type="text" placeholder="Proposed change">
+            <textarea id="changeDescription" rows="3" placeholder="Reason, rollback, validation notes"></textarea>
+            <div class="mode-actions">
+              <button type="button" id="proposeChange" class="secondary-action">Propose Change</button>
+              <button type="button" id="approveLatestChange" class="secondary-action">Approve Latest</button>
+            </div>
+            <div id="changeWorkflow" class="history-list"></div>
+          </article>
+          <article class="panel governance-panel">
+            <p class="panel-label">Deployment Approval</p>
+            <button type="button" id="approveProductionDeployment" class="secondary-action">Approve Production Deployment</button>
+            <div id="deploymentApprovalHistory" class="history-list"></div>
+          </article>
+        </div>
+        <div class="governance-layout">
+          <article class="panel governance-panel">
+            <p class="panel-label">Maintenance / Production Lock</p>
+            <input id="maintenanceTitle" type="text" placeholder="Maintenance window title">
+            <button type="button" id="scheduleMaintenance" class="secondary-action">Schedule Window</button>
+            <div id="governanceProductionLock" class="status-pill warning">Production Lock</div>
+            <div id="maintenanceWindows" class="history-list"></div>
+          </article>
+          <article class="panel governance-panel">
+            <p class="panel-label">Critical Action Policy</p>
+            <div id="criticalActionPolicy" class="history-list"></div>
+          </article>
+        </div>
+        <div class="governance-layout">
+          <article class="panel governance-panel">
+            <p class="panel-label">Rollback Workflows</p>
+            <select id="rollbackWorkflow">
+              <option value="restore-prior-known-good-config">Restore prior known-good config</option>
+              <option value="safe-monitoring-only">Switch to Safe Monitoring Only</option>
+              <option value="last-platform-backup">Use last platform backup</option>
+            </select>
+            <button type="button" id="runRollback" class="secondary-action">Log Rollback</button>
+            <div id="rollbackHistory" class="history-list"></div>
+          </article>
+          <article class="panel governance-panel">
+            <p class="panel-label">Incident Management</p>
+            <input id="incidentTitle" type="text" placeholder="Issue opened">
+            <input id="incidentAssignee" type="text" placeholder="Assigned operator">
+            <div class="mode-actions">
+              <button type="button" id="openIncident" class="secondary-action">Open Incident</button>
+              <button type="button" id="reviewLatestIncident" class="secondary-action">Review Latest</button>
+            </div>
+            <div id="incidentList" class="history-list"></div>
+            <div id="postIncidentReviews" class="history-list"></div>
+          </article>
+        </div>
+        <div class="governance-layout">
+          <article class="panel governance-panel">
+            <p class="panel-label">Safety Policies / Acknowledgment</p>
+            <div id="operationalPolicies" class="history-list"></div>
+            <input id="policyOperatorName" type="text" placeholder="Operator name">
+            <button type="button" id="acknowledgePolicy" class="secondary-action">Acknowledge Policy</button>
+            <div id="policyAcknowledgments" class="history-list"></div>
+          </article>
+          <article class="panel governance-panel">
+            <p class="panel-label">Audit / Accountability</p>
+            <div id="auditReview" class="profile-list"></div>
+            <div id="operatorAccountability" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="governance-layout">
+          <article class="panel governance-panel">
+            <p class="panel-label">Compliance Checklist</p>
+            <div id="complianceChecklist" class="profile-list"></div>
+          </article>
+          <article class="panel governance-panel">
+            <p class="panel-label">Multi-Campus Governance</p>
+            <div id="multiCampusGovernance" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="rollout-section">
+        <div class="section-heading">
+          <p class="eyebrow">Deployment Rollout</p>
+          <h2>Safe Adoption Strategy</h2>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Deployment Stage</p>
+            <select id="rolloutStage"></select>
+            <button type="button" id="applyRolloutStage" class="secondary-action">Apply Stage</button>
+            <div id="rolloutStageDetail" class="profile-list"></div>
+          </article>
+          <article class="panel rollout-panel">
+            <p class="panel-label">Success Criteria</p>
+            <div id="rolloutCriteria" class="history-list"></div>
+          </article>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Rollback Plan</p>
+            <p id="rolloutRollback" class="muted">Waiting for rollout status.</p>
+          </article>
+          <article class="panel rollout-panel">
+            <p class="panel-label">Readiness Checklist</p>
+            <div id="rolloutReadiness" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Phased Feature Enablement</p>
+            <div id="rolloutFeatureEnablement" class="history-list"></div>
+          </article>
+          <article class="panel rollout-panel">
+            <p class="panel-label">Volunteer Onboarding Rollout</p>
+            <div id="volunteerRollout" class="history-list"></div>
+          </article>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Operator Confidence / Risk</p>
+            <div id="operatorConfidence" class="profile-list"></div>
+            <div id="rolloutRisk" class="profile-list"></div>
+          </article>
+          <article class="panel rollout-panel">
+            <p class="panel-label">Production Adoption Metrics</p>
+            <div id="adoptionMetrics" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Go / No-Go</p>
+            <div id="goNoGoDecision" class="status-pill warning">Checking</div>
+            <div id="goNoGoChecks" class="profile-list"></div>
+          </article>
+          <article class="panel rollout-panel">
+            <p class="panel-label">Deployment Communication</p>
+            <textarea id="rolloutDeploymentNotes" rows="2" placeholder="Notify operators / deployment notes"></textarea>
+            <textarea id="rolloutKnownIssues" rows="2" placeholder="Known issues"></textarea>
+            <textarea id="rolloutRollbackInstructions" rows="2" placeholder="Rollback instructions"></textarea>
+            <button type="button" id="sendRolloutCommunication" class="secondary-action">Log Communication</button>
+            <div id="rolloutCommunications" class="history-list"></div>
+          </article>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Post-Service Review</p>
+            <textarea id="rolloutReviewWorked" rows="2" placeholder="What worked"></textarea>
+            <textarea id="rolloutReviewFailed" rows="2" placeholder="What needs attention"></textarea>
+            <button type="button" id="saveRolloutReview" class="secondary-action">Save Review</button>
+            <div id="rolloutReviews" class="history-list"></div>
+          </article>
+          <article class="panel rollout-panel">
+            <p class="panel-label">Continuous Improvement</p>
+            <input id="improvementTitle" type="text" placeholder="Improvement item">
+            <input id="improvementOwner" type="text" placeholder="Owner">
+            <button type="button" id="addImprovement" class="secondary-action">Add Improvement</button>
+            <div id="improvementItems" class="history-list"></div>
+          </article>
+        </div>
+        <div class="rollout-layout">
+          <article class="panel rollout-panel">
+            <p class="panel-label">Future Church Deployment Templates</p>
+            <div id="futureChurchTemplates" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="sustainability-section">
+        <div class="section-heading">
+          <p class="eyebrow">Platform Sustainability</p>
+          <h2>Expansion Framework</h2>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Platform Identity</p>
+            <div id="platformIdentity" class="profile-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Semantic Versioning</p>
+            <div id="semverWorkflow" class="history-list"></div>
+          </article>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Release Notes / Updates</p>
+            <button type="button" id="generateReleaseNotes" class="secondary-action">Generate Release Notes</button>
+            <div id="releaseNotesHistory" class="history-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Update Management</p>
+            <div id="updateManagement" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Plugin / Module Registry</p>
+            <input id="registerModuleName" type="text" placeholder="Module name">
+            <button type="button" id="registerModule" class="secondary-action">Register Module</button>
+            <div id="moduleRegistry" class="profile-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Church Profile</p>
+            <input id="churchProfileName" type="text" placeholder="Church name">
+            <button type="button" id="saveChurchProfile" class="secondary-action">Save Profile</button>
+            <div id="churchProfile" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Deployment Templates</p>
+            <div id="deploymentTemplates" class="profile-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Support Tools</p>
+            <input id="supportIssueTitle" type="text" placeholder="Support issue">
+            <button type="button" id="reportSupportIssue" class="secondary-action">Report Issue</button>
+            <div id="supportTools" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Knowledge Base / Roadmap</p>
+            <input id="kbEntryTitle" type="text" placeholder="Knowledge base draft">
+            <button type="button" id="addKbEntry" class="secondary-action">Add KB Draft</button>
+            <div id="knowledgeBaseManagement" class="profile-list"></div>
+            <div id="roadmapManagement" class="profile-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Feature Flags / Cloud Sync</p>
+            <div id="featureFlags" class="profile-list"></div>
+            <div id="cloudSyncArchitecture" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Licensing / API Portal</p>
+            <div id="licensingPlaceholders" class="profile-list"></div>
+            <div id="apiPortal" class="profile-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Developer Standards</p>
+            <div id="contributorStandards" class="history-list"></div>
+          </article>
+        </div>
+        <div class="sustainability-layout">
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Integration Certification</p>
+            <div id="certificationFramework" class="history-list"></div>
+          </article>
+          <article class="panel sustainability-panel">
+            <p class="panel-label">Mobile / Maintenance Planning</p>
+            <div id="mobileArchitecture" class="profile-list"></div>
+            <div id="maintenancePlanning" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="deployment-section">
+        <div class="production-banner" id="productionModeBanner">SAFE MODE</div>
+        <div class="deployment-layout">
+          <article class="panel deployment-panel">
+            <p class="panel-label">Controlled Deployment Profile</p>
+            <select id="deploymentProfile"></select>
+            <div class="mode-actions">
+              <button type="button" id="applyDeploymentProfile" class="secondary-action">Apply Profile</button>
+              <button type="button" id="toggleProductionLock" class="secondary-action">Production Lock</button>
+            </div>
+            <div id="deploymentMeta" class="profile-list"></div>
+          </article>
+          <article class="panel deployment-panel">
+            <p class="panel-label">Production Confidence</p>
+            <h2 id="confidenceScore">--</h2>
+            <p id="confidenceDetail" class="muted">Waiting for live status.</p>
+            <div id="productionChecklist" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="deployment-layout">
+          <article class="panel deployment-panel">
+            <p class="panel-label">Rehearsal Simulation</p>
+            <div id="simulationTools" class="quick-actions"></div>
+            <div id="simulationEvents" class="history-list"></div>
+          </article>
+          <article class="panel deployment-panel">
+            <p class="panel-label">Fallback / Communication</p>
+            <div id="fallbackWorkflows" class="quick-actions"></div>
+            <textarea id="productionNote" rows="3" placeholder="Shared production note"></textarea>
+            <button type="button" id="saveProductionNote" class="secondary-action">Share note</button>
+            <div id="productionNotes" class="history-list"></div>
+          </article>
+        </div>
+        <div class="deployment-layout">
+          <article class="panel deployment-panel">
+            <p class="panel-label">Archive / Review</p>
+            <div class="mode-actions">
+              <button type="button" id="archiveService" class="secondary-action">Archive Service</button>
+              <button type="button" id="exportReview" class="secondary-action">Export End-of-Service Review</button>
+            </div>
+            <div id="serviceArchive" class="history-list"></div>
+          </article>
+          <article class="panel deployment-panel">
+            <p class="panel-label">Historical Analytics</p>
+            <div id="historicalAnalytics" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="reliability-section">
+        <div class="section-heading">
+          <p class="eyebrow">Production Readiness Check</p>
+          <h2>Sunday Reliability</h2>
+        </div>
+        <div class="reliability-topline">
+          <article class="panel readiness-card">
+            <p class="panel-label">Readiness</p>
+            <h2 id="readinessState">Checking</h2>
+            <p id="readinessDetail" class="muted">Validating startup checks.</p>
+          </article>
+          <article class="panel reliability-panel">
+            <p class="panel-label">Safety Modes</p>
+            <div class="mode-actions">
+              <button type="button" id="toggleSafeStartup" class="secondary-action">Safe Startup Mode</button>
+              <button type="button" id="toggleTrainingDemo" class="secondary-action">Training/Demo Mode</button>
+              <button type="button" id="toggleTheme" class="secondary-action">Toggle Dark Mode</button>
+            </div>
+          </article>
+        </div>
+        <div id="readinessChecks" class="readiness-grid"></div>
+        <div class="reliability-layout">
+          <article class="panel reliability-panel">
+            <p class="panel-label">Watchdogs / Recovery</p>
+            <div id="watchdogStatus" class="history-list"></div>
+          </article>
+          <article class="panel reliability-panel">
+            <p class="panel-label">Backups / Support</p>
+            <div class="mode-actions">
+              <button type="button" id="exportBackup" class="secondary-action">Export Backup</button>
+              <button type="button" id="exportDiagnostics" class="secondary-action">Export Diagnostics Package</button>
+              <button type="button" id="exportDocs" class="secondary-action">Export Docs JSON</button>
+            </div>
+            <div id="reliabilityMeta" class="profile-list"></div>
+          </article>
+        </div>
+        <div class="reliability-layout">
+          <article class="panel reliability-panel">
+            <p class="panel-label">Real-Time State Diagnostics</p>
+            <div id="stateDiagnostics" class="profile-list"></div>
+          </article>
+          <article class="panel reliability-panel">
+            <p class="panel-label">Event Activity</p>
+            <div id="stateEventLog" class="history-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="remote-ops-section">
+        <div class="section-heading">
+          <p class="eyebrow">Command Center</p>
+          <h2>Multi-Device Operations</h2>
+        </div>
+        <div class="remote-layout">
+          <article class="panel remote-panel">
+            <p class="panel-label">Secure Login</p>
+            <div class="login-grid">
+              <input id="operatorName" type="text" placeholder="Operator name">
+              <select id="operatorRole"></select>
+              <select id="deviceType"></select>
+              <input id="operatorPin" type="password" placeholder="Admin PIN if Admin">
+            </div>
+            <button type="button" id="loginButton" class="secondary-action">Login / Update Session</button>
+            <p id="sessionStatus" class="muted">View-only until logged in.</p>
+          </article>
+
+          <article class="panel remote-panel">
+            <p class="panel-label">Centralized System Status</p>
+            <div id="centralStatus" class="summary-grid"></div>
+          </article>
+        </div>
+
+        <div class="remote-layout">
+          <article class="panel remote-panel">
+            <p class="panel-label">Connected Devices</p>
+            <div id="connectedDevices" class="history-list"></div>
+          </article>
+          <article class="panel remote-panel">
+            <p class="panel-label">Push Alerts</p>
+            <div id="pushAlerts" class="diagnostic-list"></div>
+          </article>
+        </div>
+
+        <div class="remote-layout">
+          <article class="panel remote-panel">
+            <p class="panel-label">Emergency Control Panel</p>
+            <div id="emergencyControls" class="quick-actions"></div>
+          </article>
+          <article class="panel remote-panel">
+            <p class="panel-label">Deployment / Discovery</p>
+            <select id="deploymentMode"></select>
+            <div id="discoveryStatus" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="runbook-section">
+        <div class="section-heading">
+          <p class="eyebrow">Service Runbook</p>
+          <h2>Sunday Workflow</h2>
+        </div>
+        <div class="runbook-topline">
+          <button type="button" id="toggleRehearsal" class="secondary-action">Enable Rehearsal Mode</button>
+          <button type="button" id="exportSundayReport" class="secondary-action">Export Sunday Service Report</button>
+        </div>
+        <div id="workflowPresets" class="quick-actions"></div>
+        <div id="runbookStages" class="runbook-grid"></div>
+        <div class="runbook-layout">
+          <article class="panel runbook-panel">
+            <p class="panel-label">Recurring Issues</p>
+            <div id="recurringIssues" class="history-list"></div>
+          </article>
+          <article class="panel runbook-panel">
+            <p class="panel-label">Volunteer Handoff Notes</p>
+            <textarea id="handoffHappened" rows="3" placeholder="What happened"></textarea>
+            <textarea id="handoffFixed" rows="3" placeholder="What was fixed"></textarea>
+            <textarea id="handoffAttention" rows="3" placeholder="What still needs attention"></textarea>
+            <button type="button" id="saveHandoffNote" class="secondary-action">Save handoff note</button>
+            <div id="handoffNotes" class="history-list"></div>
+          </article>
+        </div>
+        <div class="runbook-layout">
+          <article class="panel runbook-panel">
+            <p class="panel-label">Production Calendar</p>
+            <div id="productionCalendar" class="profile-list"></div>
+          </article>
+          <article class="panel runbook-panel">
+            <p class="panel-label">Future Modules</p>
+            <div id="futureModules" class="profile-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="status-grid">
+        <article class="panel logic-panel">
+          <p class="panel-label">Logic Pro</p>
+          <h2 id="logicStatus">Checking</h2>
+          <p id="logicDetail" class="muted">Waiting for local status.</p>
+        </article>
+
+        <article class="panel">
+          <p class="panel-label">CPU</p>
+          <h2 id="cpuValue">--%</h2>
+          <div class="meter">
+            <span id="cpuBar"></span>
+          </div>
+        </article>
+
+        <article class="panel">
+          <p class="panel-label">Memory</p>
+          <h2 id="memoryValue">--%</h2>
+          <div class="meter">
+            <span id="memoryBar"></span>
+          </div>
+          <p id="memoryDetail" class="muted">-- used</p>
+        </article>
+      </section>
+
+      <section class="audio-health-section">
+        <div class="section-heading">
+          <p class="eyebrow">Live audio health</p>
+          <h2>Signal Monitoring</h2>
+        </div>
+        <div id="audioSources" class="source-grid" aria-live="polite"></div>
+      </section>
+
+      <section class="auto-safe-section">
+        <div class="section-heading">
+          <p class="eyebrow">Auto-Safe Mode</p>
+          <h2>Limited Clipping Protection</h2>
+        </div>
+        <div class="auto-safe-layout">
+          <article class="panel auto-safe-panel">
+            <div class="auto-safe-head">
+              <div>
+                <p class="panel-label">Protection State</p>
+                <h3 id="autoSafeMode">Auto-Safe OFF</h3>
+              </div>
+              <span id="autoSafeBadge" class="status-pill auto-safe-badge">OFF</span>
+            </div>
+            <p id="autoSafeDetail" class="muted">Operator must enable Auto-Safe before any protected action can occur.</p>
+            <div class="auto-safe-controls">
+              <button type="button" id="autoSafeToggle">Enable Auto-Safe</button>
+              <button type="button" id="emergencyRestore">Emergency Restore</button>
+            </div>
+            <dl class="auto-safe-meta">
+              <div><dt>Cooldown</dt><dd id="autoSafeCooldown">0s</dd></div>
+              <div><dt>Window limit</dt><dd>-3 dB / 60s</dd></div>
+              <div><dt>Per action</dt><dd>-1 dB</dd></div>
+            </dl>
+          </article>
+
+          <article class="panel auto-safe-panel">
+            <p class="panel-label">Configurable Thresholds</p>
+            <div class="config-grid">
+              <label>
+                <span>Clipping threshold dBFS</span>
+                <input id="clippingThreshold" type="number" min="-12" max="0" step="0.1">
+              </label>
+              <label>
+                <span>Cooldown seconds</span>
+                <input id="cooldownSeconds" type="number" min="5" max="30" step="1">
+              </label>
+              <label>
+                <span>Max adjustments</span>
+                <input id="maxAdjustments" type="number" min="1" max="3" step="1">
+              </label>
+            </div>
+            <button type="button" id="saveAutoSafeConfig" class="secondary-action">Save thresholds</button>
+          </article>
+        </div>
+
+        <div id="autoSafeSources" class="source-grid auto-safe-sources" aria-live="polite"></div>
+
+        <div class="auto-history-layout">
+          <article class="panel log-panel">
+            <p class="panel-label">Auto-Action History</p>
+            <div id="autoActionHistory" class="command-log"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="signal-chain-section">
+        <div class="section-heading">
+          <p class="eyebrow">Dante / X32 Signal Chain</p>
+          <h2>Production Audio Path</h2>
+        </div>
+        <div class="flow-diagram" aria-label="MainStage Mac to X32 to Logic to vMix to Castr">
+          <span>MainStage Mac</span>
+          <b>→</b>
+          <span>X32</span>
+          <b>→</b>
+          <span>Logic</span>
+          <b>→</b>
+          <span>vMix</span>
+          <b>→</b>
+          <span>Castr</span>
+        </div>
+        <div class="signal-chain-layout">
+          <article class="panel signal-profile">
+            <p class="panel-label">X32 Profile</p>
+            <div id="x32Profile" class="profile-list"></div>
+          </article>
+          <article class="panel signal-profile">
+            <p class="panel-label">Signal Checks</p>
+            <div id="signalChainChecks" class="chain-check-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="livestream-section">
+        <div class="section-heading">
+          <p class="eyebrow">Livestream Control & Health</p>
+          <h2>vMix Production Monitor</h2>
+        </div>
+        <div id="syncSummary" class="summary-grid"></div>
+        <div class="livestream-indicators">
+          <article class="panel indicator-card"><p class="panel-label">LIVE</p><h3 id="liveIndicator">Unknown</h3></article>
+          <article class="panel indicator-card"><p class="panel-label">RECORDING</p><h3 id="recordingIndicator">Unknown</h3></article>
+          <article class="panel indicator-card"><p class="panel-label">STREAM HEALTH</p><h3 id="streamHealthIndicator">Unknown</h3></article>
+          <article class="panel indicator-card"><p class="panel-label">AUDIO HEALTH</p><h3 id="streamAudioIndicator">Unknown</h3></article>
+          <article class="panel indicator-card"><p class="panel-label">NETWORK HEALTH</p><h3 id="networkHealthIndicator">Unknown</h3></article>
+        </div>
+        <div class="livestream-layout">
+          <article class="panel livestream-panel">
+            <p class="panel-label">vMix Status</p>
+            <div id="vmixStatus" class="profile-list"></div>
+          </article>
+          <article class="panel livestream-panel">
+            <p class="panel-label">Stream Diagnostics</p>
+            <div id="streamDiagnostics" class="diagnostic-list"></div>
+          </article>
+        </div>
+        <div class="livestream-layout">
+          <article class="panel livestream-panel">
+            <p class="panel-label">vMix Controls</p>
+            <div class="control-buttons">
+              <button type="button" data-vmix-command="/vmix/start-stream" data-vmix-id="vmix-start-stream" data-vmix-name="Start vMix stream">Start Stream</button>
+              <button type="button" data-vmix-command="/vmix/stop-stream" data-vmix-id="vmix-stop-stream" data-vmix-name="Stop vMix stream" data-vmix-confirm="true">Stop Stream</button>
+              <button type="button" data-vmix-command="/vmix/start-recording" data-vmix-id="vmix-start-recording" data-vmix-name="Start vMix recording">Start Recording</button>
+              <button type="button" data-vmix-command="/vmix/stop-recording" data-vmix-id="vmix-stop-recording" data-vmix-name="Stop vMix recording">Stop Recording</button>
+              <button type="button" data-vmix-command="/vmix/fade-black" data-vmix-id="vmix-fade-black" data-vmix-name="Fade to black" data-vmix-confirm="true">Fade Black</button>
+              <button type="button" data-vmix-command="/vmix/audio-master-mute" data-vmix-id="vmix-audio-master-mute" data-vmix-name="Mute vMix master audio" data-vmix-confirm="true">Master Mute</button>
+            </div>
+          </article>
+          <article class="panel livestream-panel">
+            <p class="panel-label">Service Mode & Quick Actions</p>
+            <select id="serviceMode"></select>
+            <div id="quickActions" class="quick-actions"></div>
+          </article>
+        </div>
+        <div class="livestream-layout">
+          <article class="panel livestream-panel">
+            <p class="panel-label">Critical Alerts</p>
+            <div id="criticalAlerts" class="diagnostic-list"></div>
+          </article>
+          <article class="panel livestream-panel">
+            <p class="panel-label">Production Timeline</p>
+            <div id="productionTimeline" class="timeline-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="controls-section">
+        <div class="section-heading">
+          <p class="eyebrow">Manual Logic Controls</p>
+          <h2>Operator-Confirmed Commands</h2>
+        </div>
+        <div class="controls-layout">
+          <article class="panel control-panel">
+            <div class="control-group">
+              <p class="panel-label">Selected Track</p>
+              <div class="control-buttons">
+                <button type="button" data-command="/logic/selected-track/volume-down" data-command-id="selected-track-volume-down" data-command-name="Lower selected track -1 dB">Lower selected track -1 dB</button>
+                <button type="button" data-command="/logic/selected-track/volume-up" data-command-id="selected-track-volume-up" data-command-name="Raise selected track +1 dB">Raise selected track +1 dB</button>
+                <button type="button" data-command="/logic/selected-track/mute" data-command-id="selected-track-mute" data-command-name="Mute selected track">Mute selected track</button>
+                <button type="button" data-command="/logic/selected-track/unmute" data-command-id="selected-track-unmute" data-command-name="Unmute selected track">Unmute selected track</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <p class="panel-label">Transport and Project</p>
+              <div class="control-buttons">
+                <button type="button" data-command="/logic/stop" data-command-id="logic-stop" data-command-name="Stop playback">Stop playback</button>
+                <button type="button" data-command="/logic/play" data-command-id="logic-play" data-command-name="Start playback">Start playback</button>
+                <button type="button" data-command="/logic/save" data-command-id="logic-save" data-command-name="Save project">Save project</button>
+              </div>
+            </div>
+            <p id="controlFeedback" class="control-feedback">Every command requires operator confirmation before it is sent.</p>
+          </article>
+
+          <article class="panel log-panel">
+            <p class="panel-label">Command Log</p>
+            <div id="commandLog" class="command-log"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="recommendations-section">
+        <div class="section-heading">
+          <p class="eyebrow">Recommended Fixes</p>
+          <h2>Operator Review Queue</h2>
+        </div>
+        <div id="recommendations" class="recommendation-list" aria-live="polite"></div>
+      </section>
+
+      <section class="diagnostics-section">
+        <div class="section-heading">
+          <p class="eyebrow">AI Diagnostics Assistant</p>
+          <h2>Live Troubleshooting</h2>
+        </div>
+        <div class="diagnostics-layout">
+          <article class="panel diagnostics-panel">
+            <p class="panel-label">Detected Issues</p>
+            <div id="diagnosticIssues" class="diagnostic-list" aria-live="polite"></div>
+          </article>
+
+          <article class="panel diagnostics-panel">
+            <p class="panel-label">AI Suggestions</p>
+            <div id="aiSuggestions" class="suggestion-list"></div>
+          </article>
+        </div>
+
+        <div class="diagnostics-layout">
+          <article class="panel diagnostics-panel">
+            <p class="panel-label">Operator Notes</p>
+            <textarea id="operatorNote" rows="5" placeholder="Document what happened during service..."></textarea>
+            <button type="button" id="saveOperatorNote" class="secondary-action">Save note</button>
+          </article>
+
+          <article class="panel diagnostics-panel">
+            <p class="panel-label">Searchable Issue History</p>
+            <input id="issueSearch" type="search" placeholder="Search issues, causes, groups, or steps">
+            <div id="issueHistory" class="history-list"></div>
+          </article>
+        </div>
+
+        <div class="diagnostics-layout">
+          <article class="panel diagnostics-panel">
+            <p class="panel-label">Incident Timeline</p>
+            <div id="incidentTimeline" class="timeline-list"></div>
+          </article>
+
+          <article class="panel diagnostics-panel">
+            <p class="panel-label">Service Report</p>
+            <button type="button" id="exportServiceReport" class="secondary-action">Export service report</button>
+            <p class="muted">Includes alerts, corrections, operator actions, issue history, notes, and timestamps.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="audio-section">
+        <div class="section-heading">
+          <p class="eyebrow">CoreAudio</p>
+          <h2>Audio Devices</h2>
+        </div>
+        <div class="audio-grid">
+          <article class="panel">
+            <p class="panel-label">Inputs</p>
+            <ul id="inputDevices" class="device-list"></ul>
+          </article>
+          <article class="panel">
+            <p class="panel-label">Outputs</p>
+            <ul id="outputDevices" class="device-list"></ul>
+          </article>
+          <article class="panel">
+            <p class="panel-label">Format</p>
+            <dl class="format-list">
+              <div>
+                <dt>Sample rate</dt>
+                <dd id="sampleRate">Unavailable</dd>
+              </div>
+              <div>
+                <dt>Buffer size</dt>
+                <dd id="bufferSize">Unavailable</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <footer>
+        <span id="updatedAt">Never updated</span>
+        <span>Diagnostics are advisory only. No EQ, compression, plugins, sends, routing, or Waves changes.</span>
+      </footer>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

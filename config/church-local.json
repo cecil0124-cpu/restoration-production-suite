@@ -1,0 +1,15 @@
+{
+  "profile": "Church Local",
+  "host": "127.0.0.1",
+  "port": 5055,
+  "safeStartupMode": false,
+  "httpsEnabled": false,
+  "requiresApiToken": true,
+  "backupDirectory": "data/backups",
+  "deploymentNotes": [
+    "Use a strong RPS_ADMIN_PIN.",
+    "Set RPS_API_TOKEN for write requests.",
+    "Keep Auto-Safe off unless an operator intentionally enables it.",
+    "Confirm Logic, X32, Dante, and vMix readiness before service."
+  ]
+}

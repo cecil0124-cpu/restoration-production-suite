@@ -1,0 +1,7 @@
+{
+  "name": "@restoration-production-suite/frontend",
+  "version": "0.25.0",
+  "private": true,
+  "description": "Frontend workspace boundary for the current local dashboard.",
+  "main": "../../public/app.js"
+}

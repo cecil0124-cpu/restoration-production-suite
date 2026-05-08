@@ -1,0 +1,18 @@
+{
+  "profile": "Development",
+  "host": "127.0.0.1",
+  "port": 5055,
+  "vmixApiUrl": "http://127.0.0.1:8088/api",
+  "safeStartupMode": false,
+  "httpsEnabled": false,
+  "logRetentionDays": 30,
+  "rateLimitWindowMs": 60000,
+  "rateLimitMaxRequests": 240,
+  "sessionTimeoutMs": 28800000,
+  "observability": {
+    "centralizedLogs": "data/runtime/logs",
+    "metricsEndpoint": "/reliability/status",
+    "readinessEndpoint": "/readiness",
+    "validationEndpoint": "/validation/status"
+  }
+}

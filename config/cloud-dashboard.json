@@ -1,0 +1,13 @@
+{
+  "profile": "Cloud Dashboard",
+  "host": "127.0.0.1",
+  "port": 5055,
+  "safeStartupMode": true,
+  "httpsEnabled": true,
+  "requiresApiToken": true,
+  "deploymentNotes": [
+    "Cloud mode is future-ready and should be fronted by a secure gateway.",
+    "Keep local church controls guarded by confirmation and role checks.",
+    "Do not expose control endpoints publicly without VPN or equivalent access controls."
+  ]
+}

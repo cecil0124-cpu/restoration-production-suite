@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "churchProfile": "Restoration Ministries",
+  "safety": {
+    "diagnosticOnly": true,
+    "noDirectChanges": true,
+    "allowedAutomaticProtection": "Existing Auto-Safe clipping protection only"
+  },
+  "futureIntegrations": {
+    "x32": {
+      "enabled": false,
+      "notes": "Future support for X32 scene, bus, channel, and stream-send checks."
+    },
+    "danteController": {
+      "enabled": false,
+      "notes": "Future support for Dante subscription and device-clock checks."
+    },
+    "vMix": {
+      "enabled": false,
+      "notes": "Future support for livestream input and audio bus diagnostics."
+    },
+    "obs": {
+      "enabled": false,
+      "notes": "Future support for OBS scene/source and audio meter diagnostics."
+    },
+    "companion": {
+      "enabled": false,
+      "notes": "Future support for operator macros and surface state checks."
+    }
+  },
+  "rules": [
+    {
+      "id": "stream-send-check",
+      "group": "Stream",
+      "trigger": "stream-silence-or-low",
+      "likelyCauses": ["low stream gain", "muted bus", "disconnected interface"],
+      "guidedSteps": [
+        "Check X32 Bus 3-4 stream send",
+        "Check livestream bus compression",
+        "Confirm stream output meter is active"
+      ]
+    },
+    {
+      "id": "dante-subscriptions",
+      "group": "Dante",
+      "trigger": "dropout-or-disconnected-source",
+      "likelyCauses": ["Dante route lost", "sample rate mismatch", "disconnected interface"],
+      "guidedSteps": [
+        "Verify Dante Controller subscriptions",
+        "Confirm Dante device clock status",
+        "Check interface network connection"
+      ]
+    },
+    {
+      "id": "mainstage-output",
+      "group": "MainStage",
+      "trigger": "mainstage-silence",
+      "likelyCauses": ["MainStage not sending audio", "sample rate mismatch", "muted bus"],
+      "guidedSteps": [
+        "Check MainStage output channels 17/18",
+        "Verify MainStage concert output patch",
+        "Confirm MainStage is using the expected audio interface"
+      ]
+    },
+    {
+      "id": "logic-overload",
+      "group": "Logic",
+      "trigger": "cpu-high-or-logic-stalled",
+      "likelyCauses": ["plugin overload", "Logic overload"],
+      "guidedSteps": [
+        "Freeze or bypass heavy plugins after confirming with the operator",
+        "Check Logic performance meter",
+        "Increase buffer size after service"
+      ]
+    },
+    {
+      "id": "x32-signal-chain",
+      "group": "Dante",
+      "trigger": "x32-logic-vmix-chain",
+      "likelyCauses": ["Dante route lost", "sample rate mismatch", "muted bus", "MainStage not sending audio"],
+      "guidedSteps": [
+        "Check MainStage Mac output to X32 Ch 17/18",
+        "Verify X32 Bus 3/4 stream send to vMix",
+        "Confirm X32 card routing feeding Logic",
+        "Verify Dante Controller subscriptions"
+      ]
+    },
+    {
+      "id": "vmix-stream-health",
+      "group": "Stream",
+      "trigger": "vmix-bitrate-dropped-frames-audio",
+      "likelyCauses": ["encoder overload", "network instability", "low stream gain", "vMix audio input not assigned"],
+      "guidedSteps": [
+        "Confirm vMix is streaming and recording as expected",
+        "Check vMix dropped frames and CPU",
+        "Verify vMix audio input and active audio bus",
+        "Check Castr dashboard for stable ingest"
+      ]
+    }
+  ]
+}
