@@ -29,6 +29,47 @@ const RATE_LIMIT_WINDOW_MS = Number(process.env.RPS_RATE_LIMIT_WINDOW_MS || 60 *
 const RATE_LIMIT_MAX_REQUESTS = Number(process.env.RPS_RATE_LIMIT_MAX_REQUESTS || 240);
 const LOG_RETENTION_DAYS = Number(process.env.RPS_LOG_RETENTION_DAYS || 30);
 const PACKAGE_INFO = loadPackageInfo();
+const SESSION_COOKIE_NAME = "rpsSession";
+const WRITE_AUTH_EXEMPT_PATHS = new Set(["/auth/login", "/auth/logout"]);
+const SENSITIVE_GET_PATHS = new Set([
+  "/sessions",
+  "/backup/export",
+  "/diagnostics-package",
+  "/governance/status",
+  "/governance/audit-review",
+  "/analytics",
+  "/analytics/report",
+  "/service-archive",
+  "/service-report",
+  "/sunday-service-report",
+  "/sunday-readiness-report",
+  "/end-of-service-review",
+  "/copilot/memory",
+  "/copilot/report"
+]);
+const ADMIN_WRITE_PATHS = new Set([
+  "/backup/import",
+  "/deployment-mode",
+  "/deployment-profile",
+  "/production-lock",
+  "/safe-startup-mode",
+  "/training-demo-mode",
+  "/validation/mode",
+  "/validation/run"
+]);
+const CONTROL_WRITE_PATHS = new Set([
+  "/fallback-workflow",
+  "/quick-action",
+  "/recommendations/approve",
+  "/recommendations/dismiss",
+  "/service-archive",
+  "/service-mode",
+  "/runbook/preset",
+  "/runbook/stage",
+  "/runbook/rehearsal-mode"
+]);
+const ADMIN_PIN_SALT = crypto.randomBytes(16);
+const ADMIN_PIN_HASH = crypto.scryptSync(String(ADMIN_PIN), ADMIN_PIN_SALT, 64);
 
 ensureRuntimeDirs();
 
@@ -57,6 +98,15 @@ let audioDeviceCache = {
   updatedAt: 0,
   pending: null
 };
+let statusCache = {
+  value: null,
+  updatedAt: 0,
+  pending: null
+};
+
+function invalidateStatusCache() {
+  statusCache.updatedAt = 0;
+}
 
 const AUDIO_THRESHOLDS = {
   silenceDbfs: -60,
@@ -711,6 +761,7 @@ churchProfile = runtimeSettings.churchProfile || churchProfile;
 featureFlags = { ...featureFlags, ...(runtimeSettings.featureFlags || {}) };
 liveProductionLock = runtimeSettings.liveProductionLock === true || LIVE_DEPLOYMENT_PROFILES[activeDeploymentProfile].liveLockDefault;
 safeStartupMode = LIVE_DEPLOYMENT_PROFILES[activeDeploymentProfile].safeStartupDefault || safeStartupMode;
+restoreRuntimeCache();
 const autoSafe = {
   mode: "off",
   enabled: false,
@@ -756,7 +807,100 @@ function loadRuntimeSettings() {
   }
 }
 
+function loadRuntimeCache() {
+  try {
+    return JSON.parse(fs.readFileSync(CACHE_PATH, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function restoreArray(target, source, maxItems = 100) {
+  if (!Array.isArray(source)) return;
+  target.length = 0;
+  target.push(...source.slice(0, maxItems));
+}
+
+function restoreRuntimeCache() {
+  const cache = loadRuntimeCache();
+  if (!cache) return;
+  const settings = cache.settings || {};
+  deploymentMode = settings.deploymentMode || deploymentMode;
+  dashboardTheme = settings.dashboardTheme || dashboardTheme;
+  activeDeploymentProfile = LIVE_DEPLOYMENT_PROFILES[settings.activeDeploymentProfile] ? settings.activeDeploymentProfile : activeDeploymentProfile;
+  activeRolloutStage = ROLLOUT_STAGES.some((stage) => stage.id === settings.activeRolloutStage) ? settings.activeRolloutStage : activeRolloutStage;
+  activeReleaseChannel = RELEASE_CHANNELS.includes(settings.activeReleaseChannel) ? settings.activeReleaseChannel : activeReleaseChannel;
+  liveProductionLock = settings.liveProductionLock === true || liveProductionLock;
+  safeStartupMode = settings.safeStartupMode === true || safeStartupMode;
+  trainingDemoMode = settings.trainingDemoMode === true || trainingDemoMode;
+  productionValidationMode = settings.productionValidationMode === true || productionValidationMode;
+  currentServiceMode = SERVICE_MODES.includes(settings.currentServiceMode) ? settings.currentServiceMode : currentServiceMode;
+  activeRunbookStageId = runbookStages.some((stage) => stage.id === settings.activeRunbookStageId) ? settings.activeRunbookStageId : activeRunbookStageId;
+
+  restoreArray(commandLog, cache.commandLog, 100);
+  restoreArray(productionTimeline, cache.productionTimeline, 200);
+  restoreArray(issueHistory, cache.issueHistory, 200);
+  restoreArray(handoffNotes, cache.handoffNotes, 100);
+  restoreArray(operatorNotes, cache.operatorNotes, 100);
+  restoreArray(productionNotes, cache.productionNotes, 100);
+  restoreArray(simulationEvents, cache.simulationEvents, 100);
+  restoreArray(serviceArchives, cache.serviceArchives, 100);
+  restoreArray(validationRuns, cache.validationRuns, 25);
+  restoreArray(trainingHistory, cache.trainingHistory, 100);
+  restoreArray(trainingEvents, cache.trainingEvents, 100);
+  restoreArray(governanceChanges, cache.governance?.changes, 100);
+  restoreArray(deploymentApprovals, cache.governance?.deploymentApprovals, 100);
+  restoreArray(maintenanceWindows, cache.governance?.maintenanceWindows, 100);
+  restoreArray(governanceIncidents, cache.governance?.incidents, 100);
+  restoreArray(postIncidentReviews, cache.governance?.reviews, 100);
+  restoreArray(policyAcknowledgments, cache.governance?.policyAcknowledgments, 100);
+  restoreArray(rollbackHistory, cache.governance?.rollbackHistory, 100);
+  restoreArray(rolloutCommunications, cache.rollout?.communications, 100);
+  restoreArray(rolloutPostServiceReviews, cache.rollout?.postServiceReviews, 100);
+  restoreArray(continuousImprovements, cache.rollout?.continuousImprovements, 100);
+  restoreArray(supportIssues, cache.sustainability?.supportIssues, 100);
+  restoreArray(releaseNoteHistory, cache.sustainability?.releaseNoteHistory, 50);
+  restoreArray(knowledgeBaseEntries, cache.sustainability?.knowledgeBaseEntries, 100);
+  featureFlags = { ...featureFlags, ...(cache.sustainability?.featureFlags || {}) };
+}
+
+const queuedJsonWrites = new Map();
+
+function queueJsonWrite(filePath, payload, debounceMs) {
+  const current = queuedJsonWrites.get(filePath) || { timer: null, pending: Promise.resolve(), payload: null };
+  current.payload = payload;
+  clearTimeout(current.timer);
+  current.timer = setTimeout(() => {
+    const nextPayload = current.payload;
+    current.payload = null;
+    current.pending = current.pending
+      .catch(() => {})
+      .then(() => fs.promises.writeFile(filePath, JSON.stringify(nextPayload, null, 2)));
+    current.pending.catch((error) => {
+      console.error(`[runtime] Failed to persist ${path.basename(filePath)}: ${error.message}`);
+    });
+  }, debounceMs);
+  queuedJsonWrites.set(filePath, current);
+}
+
+async function flushJsonWrites() {
+  const writes = [];
+  for (const [filePath, current] of queuedJsonWrites) {
+    clearTimeout(current.timer);
+    if (current.payload) {
+      const payload = current.payload;
+      current.payload = null;
+      current.pending = current.pending
+        .catch(() => {})
+        .then(() => fs.promises.writeFile(filePath, JSON.stringify(payload, null, 2)));
+    }
+    writes.push(current.pending);
+  }
+  await Promise.allSettled(writes);
+}
+
 function persistRuntimeSettings() {
+  invalidateStatusCache();
   const settings = {
     profile: PRODUCTION_PROFILE,
     deploymentMode,
@@ -774,10 +918,11 @@ function persistRuntimeSettings() {
     featureFlags,
     updatedAt: new Date().toISOString()
   };
-  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 2));
+  queueJsonWrite(SETTINGS_PATH, settings, 100);
 }
 
 function persistRuntimeCache() {
+  invalidateStatusCache();
   const cache = {
     savedAt: new Date().toISOString(),
     settings: {
@@ -828,11 +973,15 @@ function persistRuntimeCache() {
       featureFlags
     }
   };
-  fs.writeFileSync(CACHE_PATH, JSON.stringify(cache, null, 2));
+  queueJsonWrite(CACHE_PATH, cache, 500);
 }
 
 function appendJsonLine(filePath, entry) {
-  fs.appendFile(filePath, `${JSON.stringify(entry)}\n`, () => {});
+  fs.appendFile(filePath, `${JSON.stringify(entry)}\n`, (error) => {
+    if (error) {
+      console.error(`[audit] Failed to write ${path.basename(filePath)}: ${error.message}`);
+    }
+  });
 }
 
 function rotateLogs() {
@@ -844,7 +993,11 @@ function rotateLogs() {
       if (stat.size > maxBytes) {
         fs.renameSync(filePath, `${filePath}.${new Date().toISOString().replace(/[:.]/g, "-")}`);
       }
-    } catch {}
+    } catch (error) {
+      if (error.code !== "ENOENT") {
+        console.error(`[logs] Failed to rotate ${path.basename(filePath)}: ${error.message}`);
+      }
+    }
   }
 
   try {
@@ -855,7 +1008,9 @@ function rotateLogs() {
         fs.unlinkSync(filePath);
       }
     }
-  } catch {}
+  } catch (error) {
+    console.error(`[logs] Failed to enforce log retention: ${error.message}`);
+  }
 }
 
 const LOGIC_COMMANDS = {
@@ -1281,7 +1436,9 @@ function writeErrorLog(error, context = {}) {
 }
 
 function handleError(response, error, request) {
+  const requestId = crypto.randomBytes(6).toString("hex");
   writeErrorLog(error, {
+    requestId,
     path: request ? new URL(request.url, `http://${request.headers.host}`).pathname : "process",
     method: request?.method || "process"
   });
@@ -1291,17 +1448,61 @@ function handleError(response, error, request) {
   }
   sendJson(response, 500, {
     ok: false,
-    error: "Centralized error handler caught an internal service error.",
-    detail: error.message,
-    safeStartupMode
+    error: "Internal service error.",
+    requestId
   });
 }
 
-function hashSecret(value) {
-  return crypto.createHash("sha256").update(String(value)).digest("hex");
+function timingSafeStringEqual(supplied, expected) {
+  const suppliedDigest = crypto.createHash("sha256").update(String(supplied)).digest();
+  const expectedDigest = crypto.createHash("sha256").update(String(expected)).digest();
+  return crypto.timingSafeEqual(suppliedDigest, expectedDigest);
 }
 
-const ADMIN_PIN_HASH = hashSecret(ADMIN_PIN);
+function hashAdminPin(value) {
+  return crypto.scryptSync(String(value), ADMIN_PIN_SALT, 64);
+}
+
+function validAdminPin(value) {
+  return crypto.timingSafeEqual(hashAdminPin(value), ADMIN_PIN_HASH);
+}
+
+function parseCookies(request) {
+  return String(request.headers.cookie || "")
+    .split(";")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .reduce((cookies, item) => {
+      const separator = item.indexOf("=");
+      if (separator === -1) return cookies;
+      const name = item.slice(0, separator);
+      const value = item.slice(separator + 1);
+      try {
+        cookies[name] = decodeURIComponent(value);
+      } catch {
+        cookies[name] = value;
+      }
+      return cookies;
+    }, {});
+}
+
+function setSessionCookie(response, token) {
+  const attributes = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "HttpOnly",
+    "SameSite=Strict",
+    "Path=/",
+    `Max-Age=${Math.max(1, Math.floor(SESSION_TIMEOUT_MS / 1000))}`
+  ];
+  if (HTTPS_ENABLED) {
+    attributes.push("Secure");
+  }
+  response.setHeader("Set-Cookie", attributes.join("; "));
+}
+
+function clearSessionCookie(response) {
+  response.setHeader("Set-Cookie", `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${HTTPS_ENABLED ? "; Secure" : ""}`);
+}
 
 function publicSession(session) {
   return {
@@ -1317,7 +1518,8 @@ function publicSession(session) {
 
 function getSessionFromRequest(request) {
   const auth = request.headers.authorization || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const cookies = parseCookies(request);
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : cookies[SESSION_COOKIE_NAME] || "";
   const session = token ? sessions.get(token) : null;
   if (!session) {
     return null;
@@ -1364,30 +1566,148 @@ function checkRateLimit(request, response) {
   return true;
 }
 
-function requiresApiAuthentication(request, pathname) {
-  if (!API_TOKEN) {
-    return false;
+function cleanupRateLimitBuckets() {
+  const now = Date.now();
+  for (const [key, bucket] of rateLimitBuckets) {
+    if (now - bucket.startedAt > RATE_LIMIT_WINDOW_MS * 2) {
+      rateLimitBuckets.delete(key);
+    }
   }
+}
+
+function requiresWriteAuthentication(request, pathname) {
   if (request.method === "GET" || request.method === "HEAD") {
     return false;
   }
-  return !["/auth/login", "/auth/logout", "/session/heartbeat"].includes(pathname);
+  return !WRITE_AUTH_EXEMPT_PATHS.has(pathname);
 }
 
-function checkApiAuthentication(request, response, pathname) {
-  if (!requiresApiAuthentication(request, pathname)) {
+function apiTokenAuthenticated(request) {
+  const supplied = request.headers["x-rps-api-token"] || "";
+  return Boolean(API_TOKEN && supplied && timingSafeStringEqual(supplied, API_TOKEN));
+}
+
+function authenticatedSession(request) {
+  if (request.rpsSession !== undefined) {
+    return request.rpsSession;
+  }
+  request.rpsSession = getSessionFromRequest(request);
+  return request.rpsSession;
+}
+
+function checkReadAuthentication(request, response, pathname) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
     return true;
   }
-  const supplied = request.headers["x-rps-api-token"] || "";
-  if (supplied !== API_TOKEN) {
+  if (!SENSITIVE_GET_PATHS.has(pathname)) {
+    return true;
+  }
+  if (apiTokenAuthenticated(request)) {
+    request.rpsApiTokenAuthenticated = true;
+    return true;
+  }
+  if (authenticatedSession(request)) {
+    return true;
+  }
+  sendJson(response, 401, { ok: false, error: "Login required." });
+  return false;
+}
+
+function checkWriteAuthentication(request, response, pathname) {
+  if (!requiresWriteAuthentication(request, pathname)) {
+    return true;
+  }
+  if (apiTokenAuthenticated(request)) {
+    request.rpsApiTokenAuthenticated = true;
+    return true;
+  }
+  if (authenticatedSession(request)) {
+    return true;
+  }
+  if (API_TOKEN) {
     sendJson(response, 401, {
       ok: false,
       error: "API token required.",
-      hint: "Set x-rps-api-token to RPS_API_TOKEN for production API writes."
+      hint: "Send x-rps-api-token or log in from the dashboard before write requests."
     });
     return false;
   }
+  sendJson(response, 401, {
+    ok: false,
+    error: "Login required.",
+    hint: "Set RPS_API_TOKEN for headless API writes, or log in from the dashboard."
+  });
+  return false;
+}
+
+function sessionCanUseAudioControls(session) {
+  return session?.role === "Admin" || session?.role === "FOH Audio" || session?.role === "Audio Engineer";
+}
+
+function sessionCanUseStreamControls(session) {
+  return session?.role === "Admin" || session?.role === "Stream Director" || session?.role === "Stream Operator";
+}
+
+function checkRouteAuthorization(request, response, pathname) {
+  if (request.method === "GET" || request.method === "HEAD" || WRITE_AUTH_EXEMPT_PATHS.has(pathname)) {
+    return true;
+  }
+  if (request.rpsApiTokenAuthenticated) {
+    return true;
+  }
+  const session = authenticatedSession(request);
+  if (!session) {
+    sendJson(response, 401, { ok: false, error: "Login required." });
+    return false;
+  }
+  if (session.role === "Admin") {
+    return true;
+  }
+  if (ADMIN_WRITE_PATHS.has(pathname)) {
+    sendJson(response, 403, { ok: false, error: "Admin role required." });
+    return false;
+  }
+  if (pathname.startsWith("/logic/") && !sessionCanUseAudioControls(session)) {
+    sendJson(response, 403, { ok: false, error: "Audio operator role required." });
+    return false;
+  }
+  if (pathname.startsWith("/vmix/") && !sessionCanUseStreamControls(session)) {
+    sendJson(response, 403, { ok: false, error: "Stream operator role required." });
+    return false;
+  }
+  if (pathname.startsWith("/auto-safe/") && !sessionCanUseAudioControls(session)) {
+    sendJson(response, 403, { ok: false, error: "Audio operator role required." });
+    return false;
+  }
+  if (pathname === "/audio-levels" && !sessionCanUseAudioControls(session)) {
+    sendJson(response, 403, { ok: false, error: "Audio operator role required." });
+    return false;
+  }
+  if (CONTROL_WRITE_PATHS.has(pathname) && ROLES[session.role]?.canUseControls !== true) {
+    sendJson(response, 403, { ok: false, error: "Control operator role required." });
+    return false;
+  }
   return true;
+}
+
+function setSecurityHeaders(response) {
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("X-Frame-Options", "DENY");
+  response.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  response.setHeader("Referrer-Policy", "same-origin");
+}
+
+function writeJsonHead(response, statusCode) {
+  setSecurityHeaders(response);
+  response.writeHead(statusCode, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store"
+  });
+}
+
+function writePlainHead(response, statusCode, headers = {}) {
+  setSecurityHeaders(response);
+  response.writeHead(statusCode, headers);
 }
 
 function controlActionBlockedBySafeStartup(method, pathname) {
@@ -1455,7 +1775,7 @@ function createSession(payload, request) {
   const deviceType = DEVICE_TYPES.includes(payload.deviceType) ? payload.deviceType : "Mobile web dashboard";
   const suppliedPin = String(payload.pin || "");
 
-  if (role === "Admin" && hashSecret(suppliedPin) !== ADMIN_PIN_HASH) {
+  if (role === "Admin" && !validAdminPin(suppliedPin)) {
     return { statusCode: 403, payload: { ok: false, error: "Invalid Admin PIN." } };
   }
 
@@ -1477,7 +1797,7 @@ function createSession(payload, request) {
     activeControlSessionId = session.id;
   }
   writeProductionEvent("remote-session", `${operatorName} connected`, `${deviceType} joined as ${role}.`, "info");
-  return { statusCode: 202, payload: { ok: true, token, session: publicSession(session), roles: Object.keys(ROLES) } };
+  return { statusCode: 202, token, payload: { ok: true, session: publicSession(session), roles: Object.keys(ROLES) } };
 }
 
 function sessionSnapshot() {
@@ -1661,6 +1981,7 @@ function buildReliabilityStatus(readiness = null) {
     apiAuthentication: {
       middlewareEnabled: true,
       tokenRequiredForWrites: Boolean(API_TOKEN),
+      sessionRequiredForBrowserWrites: true,
       sessionTimeoutMs: SESSION_TIMEOUT_MS
     },
     https: {
@@ -2624,7 +2945,7 @@ function addRolloutReview(payload, request) {
     stageId: activeRolloutStage,
     whatWorked: String(payload.whatWorked || "").slice(0, 1000),
     whatFailed: String(payload.whatFailed || "").slice(0, 1000),
-    operatorTrustScore: Number(payload.operatorTrustScore || 75),
+    operatorTrustScore: calculateRolloutAdoptionMetrics().operatorTrustScore,
     nextSteps: String(payload.nextSteps || "Review before next service.").slice(0, 1000),
     timestamp: new Date().toISOString()
   };
@@ -5081,6 +5402,67 @@ async function buildStatus() {
   return status;
 }
 
+async function getCachedStatus() {
+  const now = Date.now();
+  if (statusCache.value && now - statusCache.updatedAt < 4000) {
+    return statusCache.value;
+  }
+  if (!statusCache.pending) {
+    statusCache.pending = buildStatus()
+      .then((status) => {
+        statusCache = { value: status, updatedAt: Date.now(), pending: null };
+        return status;
+      })
+      .catch((error) => {
+        statusCache.pending = null;
+        throw error;
+      });
+  }
+  if (statusCache.value) {
+    statusCache.pending.catch(() => {});
+    return statusCache.value;
+  }
+  return statusCache.pending;
+}
+
+function publicStatus(status) {
+  return {
+    ...status,
+    controls: {
+      ...status.controls,
+      commandLog: []
+    },
+    remoteOps: {
+      ...status.remoteOps,
+      sessions: [],
+      activeControlSessionId: null,
+      acknowledgments: [],
+      commandCenter: {
+        ...status.remoteOps.commandCenter,
+        activeOperators: []
+      }
+    },
+    governance: {
+      phase: status.governance.phase,
+      title: status.governance.title,
+      generatedAt: status.governance.generatedAt,
+      roles: status.governance.roles,
+      permissionsMatrix: status.governance.permissionsMatrix,
+      productionLock: status.governance.productionLock,
+      criticalActionPolicy: status.governance.criticalActionPolicy,
+      operationalSafetyPolicies: status.governance.operationalSafetyPolicies,
+      complianceChecklist: status.governance.complianceChecklist,
+      safety: status.governance.safety
+    },
+    analytics: {
+      ...status.analytics,
+      issueHeatmaps: [],
+      aiOperationalInsights: [],
+      predictiveWarnings: []
+    }
+  };
+}
+
 async function buildServiceReport() {
   const status = await buildStatus();
   return {
@@ -5114,10 +5496,7 @@ async function buildServiceReport() {
 }
 
 function sendJson(response, statusCode, payload) {
-  response.writeHead(statusCode, {
-    "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store"
-  });
+  writeJsonHead(response, statusCode);
   response.end(JSON.stringify(payload, null, 2));
 }
 
@@ -5127,20 +5506,20 @@ function serveStatic(request, response) {
   const filePath = path.normalize(path.join(PUBLIC_DIR, relativePath));
 
   if (!filePath.startsWith(PUBLIC_DIR)) {
-    response.writeHead(403);
+    writePlainHead(response, 403);
     response.end("Forbidden");
     return;
   }
 
   fs.readFile(filePath, (error, data) => {
     if (error) {
-      response.writeHead(404);
+      writePlainHead(response, 404);
       response.end("Not found");
       return;
     }
 
     const type = CONTENT_TYPES[path.extname(filePath)] || "application/octet-stream";
-    response.writeHead(200, {
+    writePlainHead(response, 200, {
       "content-type": type,
       "cache-control": "no-store"
     });
@@ -5156,7 +5535,9 @@ const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, `http://${request.headers.host}`);
     if (!checkRateLimit(request, response)) return;
-    if (!checkApiAuthentication(request, response, url.pathname)) return;
+    if (!checkReadAuthentication(request, response, url.pathname)) return;
+    if (!checkWriteAuthentication(request, response, url.pathname)) return;
+    if (!checkRouteAuthorization(request, response, url.pathname)) return;
     if (controlActionBlockedBySafeStartup(request.method, url.pathname)) {
       writeAuditLog(request, "safe-startup-block", "blocked", { safeStartupMode: true });
       sendJson(response, 423, {
@@ -5175,6 +5556,9 @@ const server = http.createServer(async (request, response) => {
       const payload = await readJsonBody(request);
       const result = createSession(payload, request);
       writeAuditLog(request, "auth-login", result.payload.ok ? "success" : "failure", { role: payload.role || "View Only" });
+      if (result.token) {
+        setSessionCookie(response, result.token);
+      }
       sendJson(response, result.statusCode, result.payload);
       return;
     }
@@ -5185,6 +5569,7 @@ const server = http.createServer(async (request, response) => {
         sessions.delete(session.token);
         writeProductionEvent("remote-session", `${session.operatorName} logged out`, session.deviceType, "info");
       }
+      clearSessionCookie(response);
       writeAuditLog(request, "auth-logout", "success");
       sendJson(response, 202, { ok: true });
       return;
@@ -5215,6 +5600,8 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && url.pathname === "/deployment-mode") {
+      const session = requireSession(request, response);
+      if (!session) return;
       const payload = await readJsonBody(request);
       if (["Local Church Mode", "Cloud Dashboard Mode"].includes(payload.mode)) {
         deploymentMode = payload.mode;
@@ -5876,16 +6263,14 @@ const server = http.createServer(async (request, response) => {
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/status") {
-      const status = await buildStatus();
+      const status = await getCachedStatus();
       if (request.method === "HEAD") {
-        response.writeHead(200, {
-          "content-type": "application/json; charset=utf-8",
-          "cache-control": "no-store"
-        });
+        writeJsonHead(response, 200);
         response.end();
         return;
       }
-      sendJson(response, 200, status);
+      const fullAccess = request.rpsApiTokenAuthenticated || apiTokenAuthenticated(request) || authenticatedSession(request);
+      sendJson(response, 200, fullAccess ? status : publicStatus(status));
       return;
     }
 
@@ -5912,10 +6297,29 @@ setInterval(() => {
 
 setInterval(() => {
   rotateLogs();
+  cleanupRateLimitBuckets();
   persistRuntimeCacheSafe();
 }, 60000);
 
 runWatchdogTick().catch((error) => writeErrorLog(error, { source: "watchdog-startup" }));
+
+async function shutdown(signal) {
+  try {
+    await flushJsonWrites();
+  } catch (error) {
+    console.error(`[runtime] Failed to flush writes during ${signal}: ${error.message}`);
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.on("SIGINT", () => {
+  shutdown("SIGINT");
+});
+
+process.on("SIGTERM", () => {
+  shutdown("SIGTERM");
+});
 
 process.on("uncaughtException", (error) => {
   writeErrorLog(error, { source: "uncaughtException" });

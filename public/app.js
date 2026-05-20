@@ -261,12 +261,12 @@ const els = {
   updatedAt: document.getElementById("updatedAt")
 };
 
-let sessionToken = localStorage.getItem("rpsSessionToken") || "";
+let currentSession = null;
 let latestTraining = null;
 let latestStatus = null;
 let activeWorkspace = "command-center";
 let liveModeEnabled = localStorage.getItem("rpsLiveMode") === "true";
-const serviceTimerStartedAt = Number(localStorage.getItem("rpsServiceTimerStartedAt") || Date.now());
+let serviceTimerStartedAt = Number(localStorage.getItem("rpsServiceTimerStartedAt") || Date.now());
 localStorage.setItem("rpsServiceTimerStartedAt", String(serviceTimerStartedAt));
 
 const WORKSPACES = [
@@ -422,10 +422,32 @@ class EventBus {
   }
 }
 
+function readStoredJson(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
+  } catch {
+    localStorage.removeItem(key);
+    return fallback;
+  }
+}
+
+function stateFingerprint(value, depth = 0) {
+  if (Array.isArray(value)) {
+    return `${value.length}:${value.slice(0, 20).map((item) => stateFingerprint(item, depth + 1)).join("|")}`;
+  }
+  if (value && typeof value === "object") {
+    if (depth > 2) {
+      return String(value.id || value.status || value.timestamp || "");
+    }
+    return Object.keys(value).sort().map((key) => `${key}:${stateFingerprint(value[key], depth + 1)}`).join("|");
+  }
+  return String(value ?? "");
+}
+
 class RealTimeStateManager {
   constructor() {
     this.bus = new EventBus();
-    this.state = JSON.parse(localStorage.getItem("rpsCriticalState") || "null");
+    this.state = readStoredJson("rpsCriticalState", null);
     this.lastUpdatedAt = this.state?.receivedAt || null;
     this.lastPollAt = null;
     this.pollTimer = null;
@@ -507,7 +529,7 @@ class RealTimeStateManager {
 
   publishChangedSlices(previous, current) {
     for (const key of ["alerts", "streamHealth", "logic", "x32", "dante", "vmix", "serviceStage", "operatorActivity", "activeIncidents", "systemHealth"]) {
-      if (JSON.stringify(previous?.[key]) !== JSON.stringify(current[key])) {
+      if (stateFingerprint(previous?.[key]) !== stateFingerprint(current[key])) {
         this.logChange(key, "State slice updated.");
         this.bus.publish(`state:${key}`, current[key]);
       }
@@ -1064,6 +1086,7 @@ async function loginOperator() {
   try {
     const response = await fetch("/auth/login", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         operatorName: els.operatorName.value,
@@ -1077,8 +1100,7 @@ async function loginOperator() {
       els.sessionStatus.textContent = payload.error || "Login failed.";
       return;
     }
-    sessionToken = payload.token;
-    localStorage.setItem("rpsSessionToken", sessionToken);
+    currentSession = payload.session;
     els.sessionStatus.textContent = `${payload.session.operatorName} · ${payload.session.role} · ${payload.session.deviceType}`;
     heartbeat(true);
   } catch (error) {
@@ -1087,27 +1109,49 @@ async function loginOperator() {
 }
 
 async function heartbeat(activeControlSession = false) {
-  if (!sessionToken) return;
-  await fetch("/session/heartbeat", {
+  if (!currentSession) return;
+  const response = await fetch("/session/heartbeat", {
     method: "POST",
+    credentials: "same-origin",
     headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${sessionToken}`
+      "content-type": "application/json"
     },
     body: JSON.stringify({ activeControlSession })
   }).catch(() => {});
+  if (response?.ok) {
+    const payload = await response.json().catch(() => null);
+    if (payload?.session) {
+      currentSession = payload.session;
+      els.sessionStatus.textContent = `${payload.session.operatorName} · ${payload.session.role} · ${payload.session.deviceType}`;
+    }
+  }
+}
+
+async function restoreSession() {
+  const response = await fetch("/session/heartbeat", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ activeControlSession: false })
+  }).catch(() => null);
+  if (!response?.ok) return;
+  const payload = await response.json().catch(() => null);
+  if (payload?.session) {
+    currentSession = payload.session;
+    els.sessionStatus.textContent = `${payload.session.operatorName} · ${payload.session.role} · ${payload.session.deviceType}`;
+  }
 }
 
 async function acknowledgeAlert(alert) {
-  if (!sessionToken) {
+  if (!currentSession) {
     els.controlFeedback.textContent = "Login required to acknowledge alerts.";
     return;
   }
   const response = await fetch("/alerts/acknowledge", {
     method: "POST",
+    credentials: "same-origin",
     headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${sessionToken}`
+      "content-type": "application/json"
     },
     body: JSON.stringify({ alertId: alert.id, message: alert.message })
   });
@@ -1121,6 +1165,7 @@ async function acknowledgeAlert(alert) {
 async function setDeploymentMode() {
   await fetch("/deployment-mode", {
     method: "POST",
+    credentials: "same-origin",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ mode: els.deploymentMode.value })
   }).catch(() => {});
@@ -1442,6 +1487,7 @@ async function runValidationWorkflow() {
   try {
     const response = await fetch("/validation/run", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ requestedBy: "dashboard" })
     });
@@ -1546,7 +1592,25 @@ async function archiveService() {
     els.controlFeedback.textContent = "Service archive cancelled.";
     return;
   }
-  await postSimpleToggle("/service-archive", { title: `Service Archive ${new Date().toLocaleDateString()}` }, "Service archived.");
+  try {
+    const response = await fetch("/service-archive", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: `Service Archive ${new Date().toLocaleDateString()}` })
+    });
+    const payload = await response.json();
+    if (payload.ok) {
+      serviceTimerStartedAt = Date.now();
+      localStorage.setItem("rpsServiceTimerStartedAt", String(serviceTimerStartedAt));
+      els.controlFeedback.textContent = "Service archived. Timer reset for next service.";
+    } else {
+      els.controlFeedback.textContent = payload.error || "Service archive failed.";
+    }
+    refreshStatus();
+  } catch (error) {
+    els.controlFeedback.textContent = `Service archive failed: ${error.message}`;
+  }
 }
 
 function renderReliability(reliability) {
@@ -1610,6 +1674,7 @@ async function postSimpleToggle(endpoint, body, successMessage) {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body)
     });
@@ -1746,7 +1811,6 @@ async function saveRolloutReview() {
   await postSimpleToggle("/rollout/post-service-review", {
     whatWorked: els.rolloutReviewWorked.value,
     whatFailed: els.rolloutReviewFailed.value,
-    operatorTrustScore: 75,
     nextSteps: "Review improvements before the next rehearsal or service.",
     operatorName: els.operatorName.value || "Local operator",
     role: els.operatorRole.value || "Admin"
@@ -1820,6 +1884,7 @@ async function askCopilot(queryOverride = "") {
   try {
     const response = await fetch("/copilot/query", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         query,
@@ -1993,6 +2058,7 @@ async function runWorkflowPreset(button) {
   try {
     const response = await fetch("/runbook/preset", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: button.dataset.runbookPreset })
     });
@@ -2017,6 +2083,7 @@ async function updateRunbookStage(button) {
   try {
     const response = await fetch("/runbook/stage", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         stageId: button.dataset.stageId,
@@ -2052,6 +2119,7 @@ async function toggleRehearsalMode() {
   try {
     const response = await fetch("/runbook/rehearsal-mode", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ enabled: nextEnabled })
     });
@@ -2075,6 +2143,7 @@ async function saveHandoffNote() {
   try {
     const response = await fetch("/handoff-notes", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         whatHappened: els.handoffHappened.value,
@@ -2126,6 +2195,7 @@ async function sendVmixCommand(button) {
   try {
     const response = await fetch(button.dataset.vmixCommand, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         operatorConfirmed: requiresConfirm,
@@ -2147,6 +2217,7 @@ async function setServiceMode() {
   try {
     await fetch("/service-mode", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ mode: els.serviceMode.value })
     });
@@ -2161,6 +2232,7 @@ async function runQuickAction(button) {
   try {
     const response = await fetch("/quick-action", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: button.dataset.quickAction })
     });
@@ -2355,6 +2427,7 @@ async function saveOperatorNote() {
   try {
     const response = await fetch("/operator-notes", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text })
     });
@@ -2415,6 +2488,7 @@ async function toggleAutoSafe() {
   try {
     const response = await fetch("/auto-safe/mode", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         enabled: enabling,
@@ -2437,6 +2511,7 @@ async function saveAutoSafeConfig() {
   try {
     const response = await fetch("/auto-safe/config", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         clippingThresholdDbfs: Number(els.clippingThreshold.value),
@@ -2465,6 +2540,7 @@ async function emergencyRestore() {
   try {
     const response = await fetch("/auto-safe/emergency-restore", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         operatorConfirmed: true,
@@ -2578,6 +2654,7 @@ async function sendLogicCommand(button) {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "content-type": "application/json"
       },
@@ -2614,6 +2691,7 @@ async function approveRecommendation(button) {
     if (recommendation.approveEndpoint) {
       const response = await fetch(recommendation.approveEndpoint, {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "content-type": "application/json"
         },
@@ -2631,6 +2709,7 @@ async function approveRecommendation(button) {
     } else {
       const response = await fetch("/recommendations/approve", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "content-type": "application/json"
         },
@@ -2658,6 +2737,7 @@ async function dismissRecommendation(button) {
   try {
     const response = await fetch("/recommendations/dismiss", {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "content-type": "application/json"
       },
@@ -2860,6 +2940,7 @@ initializeWorkspaces();
 realTimeState.setWorkspaceSubscription(activeWorkspace);
 realTimeState.start();
 updateClockAndTimer();
+restoreSession();
 setInterval(updateClockAndTimer, 1000);
 
 window.addEventListener("hashchange", () => {
