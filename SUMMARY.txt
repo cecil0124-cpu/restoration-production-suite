@@ -1,0 +1,64 @@
+RESTORATION LOGIC LIVE ASSISTANT — FOLDER SUMMARY
+====================================================
+Generated: 2026-05-08
+
+--- CONTENTS ---
+Total files (excl. .git): ~54
+File types: .js (Node.js scripts & server), .html/.css (browser dashboard),
+            .json (config, data, contracts, runtime logs), .md (documentation),
+            .sh (bash startup helpers), .jsonl (audit/error logs), .env.example
+
+Key filenames:
+  src/server.js          — Main Node.js HTTP server (all API logic)
+  public/index.html      — Local browser dashboard entry point
+  public/app.js          — Dashboard frontend JavaScript
+  data/knowledge-base.json — Rule-based AI diagnostics data
+  data/runtime/          — Live cache, settings, audit/error logs
+  data/backups/          — Auto-generated platform backups
+  config/*.json          — Church-local, cloud, and default deployment profiles
+  scripts/               — Validation, smoke tests, backup, deploy, release helpers
+  docs/                  — Architecture, deployment, observability, readiness reports
+
+--- WHAT THIS IS ---
+A local-first Node.js (v18+) production monitoring platform for Restoration
+Ministries church services. It is a monorepo (npm workspaces, v0.25.0, Phase 15)
+with a backend server, frontend dashboard, shared contracts, integrations, and
+monitoring service boundaries. macOS-only. Requires Logic Pro installed.
+
+--- PRIMARY PURPOSE ---
+Church production operations assistant — monitors Logic Pro, CoreAudio, vMix
+livestream, X32 mixer, and Dante audio routing during live Sunday services.
+Provides role-based operator dashboards, guided runbooks, AI diagnostics
+(advisory only), analytics, and governance tooling.
+
+--- KEY FEATURES ---
+• Live audio health monitoring (Logic Pro, MainStage, livestream output)
+  with clipping/silence/CPU alerts and passive dBFS telemetry API
+• Guarded manual controls for Logic Pro and vMix with mandatory operator
+  confirmation — no automatic changes to audio or routing
+• Auto-Safe Mode (off by default): max -1 dB/action, -3 dB/60 sec, lockout
+  after 3 attempts; never touches routing, plugins, or buses
+• Sunday Service Runbook with stage-based workflow (Pre-Service → Post-Service),
+  one-click presets, volunteer handoff notes, and service report export
+• Role-based sessions (Admin, Audio Engineer, Stream Operator, Volunteer, View Only),
+  multi-device support, audit logging, and rate limiting
+• Analytics, Training Center, Governance, Validation, and Deployment Rollout
+  frameworks for long-term platform sustainability
+
+--- SETUP / RUN ---
+Requirements: macOS, Node.js 18+, Logic Pro (for live detection)
+
+  npm install          # install dependencies
+  npm start            # start server at http://localhost:5055/
+  npm run start:dev    # development startup via shell script
+  npm run start:prod   # production startup via shell script
+  npm run validate:env # check environment variables
+  npm run test:smoke   # smoke-test live endpoints
+  npm run backup       # create local platform backup
+
+Environment variables (copy .env.example → .env):
+  RPS_ADMIN_PIN, RPS_API_TOKEN, RPS_SAFE_STARTUP_MODE,
+  RPS_PROFILE, RPS_HTTPS_ENABLED, RPS_SESSION_TIMEOUT_MS
+
+Deployment scripts: deploy:church-local, deploy:backup, deploy:cloud
+Full docs: INSTALL.md, DEPLOYMENT.md, ENVIRONMENT_SETUP.md, docs/
